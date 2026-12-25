@@ -1,0 +1,51 @@
+name: Build OmniChat Web Demo
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.9'
+          cache: true
+
+      - name: Check Flutter and Dart versions
+        run: flutter --version
+
+      - name: Create web project and add omnichat_ui
+        run: |
+          test -f main.dart || { echo "ERROR: main.dart not found at repository root"; exit 1; }
+          flutter create --project-name omni_class_demo --platforms=web omni_class_demo
+          cp main.dart omni_class_demo/lib/main.dart
+          cd omni_class_demo
+          flutter pub add omnichat_ui:0.3.0
+
+      - name: Build web release
+        working-directory: omni_class_demo
+        shell: bash
+        run: |
+          HELP_OUT="$(flutter build web --help 2>&1 || true)"
+          if [[ "$HELP_OUT" == *"--no-web-resources-cdn"* ]]; then
+            flutter build web --release --no-web-resources-cdn
+          else
+            flutter build web --release
+          fi
+
+      - name: Upload compiled web app
+        uses: actions/upload-artifact@v4
+        with:
+          name: omnichat-web-demo
+          path: omni_class_demo/build/web
+          if-no-files-found: error
